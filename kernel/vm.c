@@ -142,10 +142,42 @@ walkaddr(pagetable_t pagetable, uint64 va)
 
 
 #if defined(LAB_PGTBL) || defined(SOL_MMAP) || defined(SOL_COW)
+
+
+void vmprint_recursive(pagetable_t pagetable, int level,uint64 va)
+{
+
+  for (int i = 0; i < 512; i++)
+  {
+    
+    pte_t pte = pagetable[i];
+  
+    if((pte & PTE_V) ) {
+      uint64 new_va = va | ((uint64)i << (12 + 9 * level));
+      uint64 pa = PTE2PA(pte);
+
+      for (int j = 0; j < 3 - level; j++) {
+        printf(" ..");
+      }
+      printf("%p: pte %p pa %p\n",(void *)new_va, (void *)pte, (void *)pa);
+
+      if ((pte & (PTE_R|PTE_W|PTE_X)) == 0 && level != 0){
+      uint64 child = PTE2PA(pte);
+ 
+      vmprint_recursive((pagetable_t)child,level-1,new_va);
+    }
+    }
+
+
+  }
+}
+
 void
 vmprint(pagetable_t pagetable) {
-  // your code here
+  printf("page table %p\n", (void *)pagetable);
+  vmprint_recursive(pagetable,2,0);
 }
+
 #endif
 
 
