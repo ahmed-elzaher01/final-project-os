@@ -406,6 +406,7 @@ static uint
 bmap(struct inode *ip, uint bn)
 {
   uint addr, *a;
+  uint p1, p2;
   struct buf *bp;
 
   if(bn < NDIRECT){
@@ -427,8 +428,10 @@ bmap(struct inode *ip, uint bn)
         return 0;
       ip->addrs[NDIRECT] = addr;
     }
+
     bp = bread(ip->dev, addr);
     a = (uint*)bp->data;
+
     if((addr = a[bn]) == 0){
       addr = balloc(ip->dev);
       if(addr){
@@ -436,12 +439,57 @@ bmap(struct inode *ip, uint bn)
         log_write(bp);
       }
     }
+
+    brelse(bp);
+    return addr;
+  }
+  bn -= NINDIRECT;
+
+  if(bn < DINDIRECT){
+    if((addr = ip->addrs[NDIRECT+1]) == 0){
+      addr = balloc(ip->dev);
+      if(addr == 0)
+        return 0;
+      ip->addrs[NDIRECT+1] = addr;
+    }
+
+    bp = bread(ip->dev, addr);
+    a = (uint*)bp->data;
+
+    p1 = bn / NINDIRECT;
+    p2 = bn % NINDIRECT;
+
+    if((addr = a[p1]) == 0){
+      addr = balloc(ip->dev);
+      if(addr){
+        a[p1] = addr;
+        log_write(bp);
+      }
+    }
+
+    brelse(bp);
+
+    if(addr == 0)
+      return 0;
+
+    bp = bread(ip->dev, addr);
+    a = (uint*)bp->data;
+
+    if((addr = a[p2]) == 0){
+      addr = balloc(ip->dev);
+      if(addr){
+        a[p2] = addr;
+        log_write(bp);
+      }
+    }
+
     brelse(bp);
     return addr;
   }
 
   panic("bmap: out of range");
 }
+
 
 // Truncate inode (discard contents).
 // Caller must hold ip->lock.
